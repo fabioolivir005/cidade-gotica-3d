@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#080b12">
+  <link rel="icon" href="data:,">
+  <title>Cidade Gótica 3D — Mundo aberto</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #080b12; color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; user-select: none; -webkit-user-select: none; touch-action: none; }
+    #game, #game canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #hud { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 0; pointer-events: none; text-shadow: 2px 2px #000; }
+    #stats { min-width: 172px; }
+    #money { color: #fde047; font-size: 14px; font-weight: 900; }
+    .bar { width: 150px; height: 12px; margin-top: 5px; border: 2px solid #fff; background: #111; }
+    .bar i { display: block; width: 100%; height: 100%; background: #ef4444; transition: width .15s; }
+    #stars { min-height: 18px; margin-top: 4px; color: #facc15; letter-spacing: 2px; font-size: 17px; }
+    #mis { width: min(245px, 45vw); margin-top: 6px; padding: 8px 10px; border: 1px solid rgb(250 204 21 / 75%); border-left: 3px solid #facc15; border-radius: 5px; background: rgb(5 8 18 / 85%); font-size: 10px; line-height: 1.5; }
+    #mm { width: 112px; height: 112px; border: 2px solid #eee; background: #070a11; image-rendering: pixelated; }
+    #boss { position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); left: 50%; display: none; width: min(340px, 58vw); transform: translateX(-50%); text-align: center; font-size: 11px; text-shadow: 2px 2px #000; }
+    #boss .bar { width: 100%; }
+    #boss i { background: #a855f7; }
+    #ctl { position: fixed; inset: auto 0 0; height: 198px; padding-bottom: env(safe-area-inset-bottom, 0px); pointer-events: none; }
+    #stick { position: absolute; bottom: 22px; left: 18px; width: 122px; height: 122px; border: 2px solid rgb(255 255 255 / 45%); border-radius: 50%; background: rgb(255 255 255 / 12%); pointer-events: auto; }
+    #knob { position: absolute; top: 34px; left: 34px; width: 50px; height: 50px; border-radius: 50%; background: rgb(255 255 255 / 52%); }
+    .btn { position: absolute; display: flex; width: 62px; height: 62px; align-items: center; justify-content: center; border: 3px solid #fff; border-radius: 50%; background: rgb(0 0 0 / 52%); color: #fff; font: bold 10px ui-monospace, monospace; pointer-events: auto; }
+    .btn:active { background: rgb(250 204 21 / 65%); }
+    #punch { right: 85px; bottom: 62px; }
+    #kick { right: 16px; bottom: 98px; }
+    #action { right: 85px; bottom: 132px; }
+    #dodge { right: 16px; bottom: 24px; }
+    #msg { position: fixed; z-index: 4; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 22px; background: rgb(3 5 12 / 87%); text-align: center; transition: opacity .3s; }
+    #msg.hidden { opacity: 0; pointer-events: none; }
+    #msg h1 { margin: 0 0 9px; color: #facc15; font-size: clamp(25px, 6vw, 39px); text-shadow: 3px 3px #7f1d1d; }
+    #msg p { max-width: 400px; color: #cbd5e1; font-size: 12px; line-height: 1.7; }
+    #go { margin-top: 10px; padding: 12px 22px; border: 3px solid #fde047; border-radius: 5px; background: #b91c1c; color: #fef08a; font: bold 14px ui-monospace, monospace; }
+    #toast { position: fixed; z-index: 3; top: 24%; left: 50%; max-width: 85vw; padding: 10px 14px; transform: translate(-50%, -8px); border: 1px solid #facc15; border-radius: 5px; background: rgb(8 12 22 / 92%); opacity: 0; pointer-events: none; text-align: center; font-size: 12px; transition: opacity .2s, transform .2s; }
+    #toast.show { transform: translate(-50%, 0); opacity: 1; }
+    #say { position: fixed; z-index: 2; display: none; padding: 3px 6px; transform: translate(-50%, -100%); border: 1px solid #fff; background: rgb(0 0 0 / 75%); font-size: 10px; pointer-events: none; }
+    #hint { position: fixed; right: 12px; bottom: 13px; color: #ddd; font-size: 10px; text-shadow: 1px 1px #000; pointer-events: none; }
+    @media (max-width: 600px) {
+      #hud { padding-inline: 8px; }
+      #mis { width: min(205px, 53vw); font-size: 9px; }
+      #mm { width: 92px; height: 92px; }
+      .bar { width: 124px; }
+      #hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="hud">
+    <div id="stats">
+      <div id="money">$0</div>
+      <div class="bar"><i id="hp"></i></div>
+      <div id="stars"></div>
+      <div id="mis"></div>
+    </div>
+    <canvas id="mm" width="112" height="112"></canvas>
+  </div>
+  <div id="boss"><div id="boss-name"></div><div class="bar"><i id="boss-hp"></i></div></div>
+  <div id="hint">WASD mover · J soco · K chute · L esquiva/freio · F ação · arraste para olhar</div>
+  <div id="ctl">
+    <div id="stick"><div id="knob"></div></div>
+    <button class="btn" id="punch" data-key="j">SOCO</button>
+    <button class="btn" id="kick" data-key="k">CHUTE</button>
+    <button class="btn" id="action" data-key="f">AÇÃO</button>
+    <button class="btn" id="dodge" data-key="l">ESQUIVA</button>
+  </div>
+  <div id="say"></div><div id="toast"></div>
+  <div id="msg">
+    <h1 id="title">CIDADE ABERTA</h1>
+    <p id="intro">Explore uma cidade noturna em 3D, enfrente três chefes e liberte os bairros. Encontre dinheiro, evite a polícia e escolha como chegar ao próximo confronto.<br><br>PC: WASD, J/K combate, L esquiva/freio, F entrar/sair, Q/E câmera.<br>Celular: joystick, arraste para olhar e use os botões de ação.</p>
+    <button id="go">JOGAR</button>
+  </div>
+  <script src="./vendor/three.min.js"></script>
+  <script>
+    (() => {
+      const THREE = window.THREE;
+      if (!THREE) {
+        document.querySelector("#title").textContent = "FALHA AO CARREGAR";
+        document.querySelector("#intro").textContent = "Não foi possível carregar o motor 3D. Confira sua conexão com a internet e recarregue a página.";
+        document.querySelector("#go").hidden = true;
+        return;
+      }
+
+      const mount = document.querySelector("#game");
+      const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      mount.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x91a8ba);
+      scene.fog = new THREE.Fog(0x91a8ba, 75, 175);
+      const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 240);
+      const clock = new THREE.Clock();
+      scene.add(new THREE.HemisphereLight(0xddeaff, 0x36313a, 1.65));
+      const sun = new THREE.DirectionalLight(0xffe0ab, 2.2);
+      sun.position.set(-35, 55, 25);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
+      sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+      scene.add(sun);
+
+      const material = (color, roughness = 0.83, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+      const world = 130;
+      const streets = [-52, -26, 0, 26, 52];
+      const blocks = [-39, -13, 13, 39];
+      const obstacles = [];
+      const box = (parent, size, position, mat, shadow = true) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+        mesh.position.set(...position);
+        mesh.castShadow = shadow; mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      };
+      box(scene, [world, 0.2, world], [0, -0.16, 0], material(0x555552), false);
+      for (const street of streets) {
+        box(scene, [9, 0.04, world], [street, -0.04, 0], material(0x30343c), false);
+        box(scene, [world, 0.04, 9], [0, -0.04, street], material(0x30343c), false);
+        for (const curb of [-5.5, 5.5]) {
+          box(scene, [2, 0.12, world], [street + curb, 0.02, 0], material(0x77716a), false);
+          box(scene, [world, 0.12, 2], [0, 0.02, street + curb], material(0x77716a), false);
+        }
+        for (let p = -60; p < 60; p += 8) {
+          box(scene, [0.12, 0.01, 3], [street, -0.01, p], material(0xc3ad75), false);
+          box(scene, [3, 0.01, 0.12], [p, -0.01, street], material(0xc3ad75), false);
+        }
+      }
+
+      let seed = 731;
+      const rand = () => { seed = seed * 16807 % 2147483647; return (seed - 1) / 2147483646; };
+      const buildingMats = [0x3d3942, 0x484148, 0x3b4449, 0x50483f].map(c => material(c));
+      for (const x of blocks) for (const z of blocks) {
+        const width = 9 + rand() * 4;
+        const depth = 9 + rand() * 4;
+        const height = 9 + rand() * 16;
+        const group = new THREE.Group();
+        box(group, [width, height, depth], [0, height / 2, 0], buildingMats[Math.floor(rand() * buildingMats.length)]);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(width, depth) * 0.73, 3 + rand() * 2, 4), material(0x292630));
+        roof.position.y = height + 1.3; roof.rotation.y = Math.PI / 4; roof.castShadow = true; group.add(roof);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, height * 0.7, 8), buildingMats[Math.floor(rand() * buildingMats.length)]);
+        tower.position.set(-width * 0.34, height * 0.35, -depth * 0.3); tower.castShadow = true; group.add(tower);
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5, 8), material(0x282630));
+        spire.position.set(-width * 0.34, height * 0.7 + 2.5, -depth * 0.3); spire.castShadow = true; group.add(spire);
+        group.position.set(x, 0.05, z); scene.add(group);
+        obstacles.push({ x, z, hx: width / 2 + 0.6, hz: depth / 2 + 0.6 });
+      }
+
+      function pixelSprite(colors, kind) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 16; canvas.height = 24;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, 16, 24);
+        ctx.fillStyle = "#201b22"; ctx.fillRect(5, 2, 6, 6);
+        ctx.fillStyle = colors.skin || "#bd8968"; ctx.fillRect(6, 3, 4, 4);
+        if (kind === "player") {
+          ctx.fillStyle = "#171721"; ctx.fillRect(5, 1, 6, 2);
+          ctx.fillStyle = colors.body; ctx.fillRect(4, 8, 8, 8);
+          ctx.fillStyle = "#20202a"; ctx.fillRect(4, 16, 3, 7); ctx.fillRect(9, 16, 3, 7);
+          ctx.fillStyle = "#15151a"; ctx.fillRect(3, 22, 5, 2); ctx.fillRect(9, 22, 5, 2);
+        } else {
+          ctx.fillStyle = colors.body; ctx.fillRect(4, 8, 8, 9);
+          ctx.fillStyle = colors.pants || "#24232b"; ctx.fillRect(4, 17, 3, 6); ctx.fillRect(9, 17, 3, 6);
+        }
+        if (colors.badge) { ctx.fillStyle = "#facc15"; ctx.fillRect(9, 9, 2, 2); }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.magFilter = THREE.NearestFilter; texture.minFilter = THREE.NearestFilter;
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+        sprite.scale.set(kind === "boss" ? 2.3 : 1.65, kind === "boss" ? 3.5 : 2.6, 1);
+        return sprite;
+      }
+
+      const player = pixelSprite({ body: "#26334a" }, "player");
+      player.position.set(-2, 1.3, 0); scene.add(player);
+      const car = new THREE.Group();
+      const paint = material(0x8f3028, 0.3, 0.45);
+      box(car, [2, 0.72, 4], [0, 0.66, 0], paint);
+      box(car, [1.58, 0.78, 1.8], [0, 1.34, -0.2], material(0x26384a, 0.3, 0.3));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.28, 10), material(0x111217));
+        wheel.rotation.z = Math.PI / 2; wheel.position.set(sx * 1.01, 0.42, sz * 1.28); car.add(wheel);
+      }
+      car.position.set(3, 0, 2.5); scene.add(car);
+
+      function makePickup(x, z) {
+        const group = new THREE.Group();
+        const coin = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.15, 6, 12), new THREE.MeshStandardMaterial({ color: 0xffdf6b, emissive: 0xff9d22, emissiveIntensity: 1.4 }));
+        group.add(coin); group.position.set(x, 1.2, z); scene.add(group);
+        return group;
+      }
+      const cash = [[-52, -17], [-26, 39], [26, -52], [52, 26], [0, 26], [39, 0], [-39, 0]].map(([x,z]) => makePickup(x,z));
+      const civilians = [];
+      function makePedestrian(x, z, body, kind = "civilian") {
+        const sprite = pixelSprite({ body, badge: kind === "police" }, kind === "boss" ? "boss" : "civilian");
+        sprite.position.set(x, kind === "boss" ? 1.75 : 1.3, z);
+        scene.add(sprite);
+        return { sprite, x, z, health: kind === "boss" ? 100 : 28, kind, direction: rand() * Math.PI * 2, timer: 1 + rand() * 3, cooldown: 0, alive: true };
+      }
+      for (let i = 0; i < 12; i++) {
+        const road = streets[Math.floor(rand() * streets.length)];
+        civilians.push(makePedestrian(road + (rand() > .5 ? 6.5 : -6.5), (rand() - .5) * 110, ["#487458", "#7e4c45", "#485c80", "#765e3c"][i % 4]));
+      }
+      const bossData = [
+        { name: "DON CORVO · CENTRO", x: -52, z: -26, body: "#651f2b" },
+        { name: "A DOUTORA · DISTRITO LESTE", x: 52, z: -26, body: "#692c70" },
+        { name: "O CARRASCO · PORTO", x: 52, z: 52, body: "#282832" }
+      ];
+      const bosses = bossData.map(b => makePedestrian(b.x, b.z, b.body, "boss"));
+      bosses.forEach((b, i) => { b.name = bossData[i].name; });
+      let bossIndex = 0;
+      let cops = [];
+      let playerHealth = 100;
+      let money = 0;
+      let wanted = 0;
+      let inCar = false;
+      let carSpeed = 0;
+      let playerYaw = 0;
+      let cameraYaw = 0;
+      let cameraPitch = 0.18;
+      let started = false;
+      let invulnerable = 0;
+      let attackTimer = 0;
+      let dodgeTimer = 0;
+      let toastTimer = 0;
+      let stick = { x: 0, y: 0 };
+      const keys = new Set();
+      const ui = {
+        money: document.querySelector("#money"), hp: document.querySelector("#hp"), stars: document.querySelector("#stars"),
+        mission: document.querySelector("#mis"), boss: document.querySelector("#boss"), bossName: document.querySelector("#boss-name"),
+        bossHp: document.querySelector("#boss-hp"), toast: document.querySelector("#toast"), say: document.querySelector("#say"),
+        title: document.querySelector("#title"), intro: document.querySelector("#intro"), msg: document.querySelector("#msg")
+      };
+      const map = document.querySelector("#mm");
+      const mapCtx = map.getContext("2d");
+
+      function toast(text) {
+        ui.toast.textContent = text; ui.toast.classList.add("show"); clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => ui.toast.classList.remove("show"), 2200);
+      }
+      function missionText() {
+        if (bossIndex < bosses.length) return `MISSÃO ${bossIndex + 1}/3 · Encontre e derrote: ${bossData[bossIndex].name}. Dinheiro: explore as ruas.`;
+        return "CAMPANHA COMPLETA · A cidade respira livre. Explore, dirija e aproveite sua recompensa.";
+      }
+      function updateHud() {
+        ui.money.textContent = `$${money}`;
+        ui.hp.style.width = `${Math.max(0, playerHealth)}%`;
+        ui.stars.textContent = "★".repeat(wanted) + "☆".repeat(5 - wanted);
+        ui.mission.textContent = missionText();
+        const boss = bosses[bossIndex];
+        if (boss && boss.alive && Math.hypot(player.position.x - boss.x, player.position.z - boss.z) < 14) {
+          ui.boss.style.display = "block"; ui.bossName.textContent = boss.name;
+          ui.bossHp.style.width = `${boss.health}%`;
+        } else ui.boss.style.display = "none";
+      }
+      function blocked(x, z, radius = .6) {
+        if (Math.abs(x) > 62 || Math.abs(z) > 62) return true;
+        return obstacles.some(o => Math.abs(x-o.x) < o.hx+radius && Math.abs(z-o.z) < o.hz+radius);
+      }
+      function actorPos() { return inCar ? car.position : player.position; }
+      function tryAction() {
+        if (inCar) {
+          inCar = false; player.visible = true;
+          const offset = new THREE.Vector3(1.7, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y);
+          player.position.set(car.position.x + offset.x, 1.3, car.position.z + offset.z);
+          toast("Você saiu do carro.");
+          return;
+        }
+        if (player.position.distanceTo(new THREE.Vector3(car.position.x, 1.3, car.position.z)) < 5) {
+          inCar = true; player.visible = false; toast("Carro ligado. Pressione F para sair.");
+          return;
+        }
+        const target = [...civilians, ...bosses].find(p => p.alive && Math.hypot(p.x-player.position.x, p.z-player.position.z) < 3.5);
+        if (target) { ui.say.textContent = target.kind === "boss" ? "Você não vai sair daqui vivo!" : "Ei! Fica longe!"; ui.say.style.display = "block"; setTimeout(() => ui.say.style.display = "none", 1500); }
+        else toast("Chegue perto de alguém ou do carro para interagir.");
+      }
+      function attack(kind) {
+        if (attackTimer > 0 || inCar || !started) return;
+        attackTimer = kind === "kick" ? .62 : .42;
+        const reach = kind === "kick" ? 3.7 : 2.8;
+        let hit = false;
+        const targets = [...civilians, ...bosses, ...cops];
+        for (const target of targets) {
+          if (!target.alive) continue;
+          const dx = target.x - player.position.x, dz = target.z - player.position.z;
+          const distance = Math.hypot(dx, dz);
+          const facing = Math.sin(playerYaw) * dx - Math.cos(playerYaw) * dz;
+          if (distance <= reach && facing > -1.3) {
+            target.health -= kind === "kick" ? 22 : 14;
+            target.sprite.position.y += .18;
+            setTimeout(() => { if (target.sprite) target.sprite.position.y = target.kind === "boss" ? 1.75 : 1.3; }, 90);
+            hit = true;
+            if (target.kind === "civilian") { wanted = Math.min(5, wanted + 1); playerHealth = Math.max(0, playerHealth - 4); }
+            if (target.kind === "police") wanted = Math.min(5, wanted + 1);
+            if (target.health <= 0) {
+              target.alive = false; scene.remove(target.sprite);
+              if (target.kind === "boss") {
+                money += 250; bossIndex++;
+                toast(bossIndex === bosses.length ? "Último chefe derrotado! Cidade libertada · +$250" : `Chefe derrotado! Recompensa +$250`);
+              } else if (target.kind === "civilian") { money += 15; toast("Confusão na rua · +$15"); }
+              else if (target.kind === "police") { wanted = Math.min(5, wanted + 1); }
+            }
+          }
+        }
+        if (!hit) toast(kind === "kick" ? "Chute no vazio." : "Soco no vazio.");
+      }
+      function movePlayer(dt) {
+        let forward = (keys.has("KeyW") ? 1 : 0) - (keys.has("KeyS") ? 1 : 0) - stick.y;
+        let side = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + stick.x;
+        if (Math.abs(forward) + Math.abs(side) < .1) return;
+        const length = Math.hypot(forward, side); forward /= length; side /= length;
+        const speed = keys.has("ShiftLeft") ? 8 : 5;
+        const dx = (Math.sin(cameraYaw) * forward + Math.cos(cameraYaw) * side) * speed * dt;
+        const dz = (-Math.cos(cameraYaw) * forward + Math.sin(cameraYaw) * side) * speed * dt;
+        playerYaw = Math.atan2(dx, -dz);
+        if (!blocked(player.position.x + dx, player.position.z, .5)) player.position.x += dx;
+        if (!blocked(player.position.x, player.position.z + dz, .5)) player.position.z += dz;
+      }
+      function moveCar(dt) {
+        const forward = (keys.has("KeyW") ? 1 : 0) + Math.max(0, -stick.y);
+        const reverse = (keys.has("KeyS") ? 1 : 0) + Math.max(0, stick.y);
+        const steer = (keys.has("KeyA") ? 1 : 0) - (keys.has("KeyD") ? 1 : 0) - stick.x;
+        carSpeed += (forward * 12 - reverse * 10) * dt;
+        if (!forward && !reverse) carSpeed *= Math.pow(.94, dt * 60);
+        carSpeed = THREE.MathUtils.clamp(carSpeed, -8, 22);
+        car.rotation.y += steer * dt * (1.15 + Math.min(Math.abs(carSpeed) / 20, .6)) * Math.sign(carSpeed || 1);
+        const dx = Math.sin(car.rotation.y) * carSpeed * dt, dz = -Math.cos(car.rotation.y) * carSpeed * dt;
+        if (!blocked(car.position.x + dx, car.position.z + dz, 1.6)) { car.position.x += dx; car.position.z += dz; }
+        else { carSpeed *= -.2; }
+      }
+      function updatePeople(dt) {
+        const pos = actorPos();
+        for (const person of civilians) {
+          if (!person.alive) continue;
+          person.timer -= dt;
+          if (person.timer <= 0) { person.direction += (rand() - .5) * 2.2; person.timer = 1 + rand() * 3; }
+          const nx = person.x + Math.sin(person.direction) * dt * 1.05;
+          const nz = person.z + Math.cos(person.direction) * dt * 1.05;
+          if (!blocked(nx, nz, .4)) { person.x = nx; person.z = nz; } else person.direction += Math.PI * (.6 + rand());
+          person.sprite.position.set(person.x, 1.3, person.z);
+        }
+        const activeBoss = bosses[bossIndex];
+        if (activeBoss && activeBoss.alive && Math.hypot(pos.x-activeBoss.x, pos.z-activeBoss.z) < 13) {
+          activeBoss.x += Math.sign(pos.x-activeBoss.x) * dt * .75;
+          activeBoss.z += Math.sign(pos.z-activeBoss.z) * dt * .75;
+          activeBoss.sprite.position.set(activeBoss.x, 1.75, activeBoss.z);
+          activeBoss.cooldown -= dt;
+          if (Math.hypot(pos.x-activeBoss.x, pos.z-activeBoss.z) < 2.4 && activeBoss.cooldown <= 0) { activeBoss.cooldown = 1.1; damagePlayer(10); }
+        }
+        for (const cop of cops) {
+          if (!cop.alive) continue;
+          const dx = pos.x - cop.x, dz = pos.z - cop.z, dist = Math.hypot(dx, dz);
+          if (dist > 1) { cop.x += dx / dist * dt * 3.2; cop.z += dz / dist * dt * 3.2; }
+          cop.sprite.position.set(cop.x, 1.3, cop.z);
+          cop.cooldown -= dt;
+          if (dist < 2.2 && cop.cooldown <= 0) { cop.cooldown = 1.3; damagePlayer(7); }
+        }
+      }
+      function damagePlayer(amount) {
+        if (invulnerable > 0) return;
+        playerHealth = Math.max(0, playerHealth - amount); invulnerable = .55;
+        if (playerHealth === 0) {
+          money = Math.max(0, money - 50); playerHealth = 100; wanted = Math.max(0, wanted - 1);
+          player.position.set(-2, 1.3, 0); inCar = false; player.visible = true; carSpeed = 0;
+          toast("Você foi nocauteado. Hospital cobrou $50.");
+        }
+      }
+      function updateCamera(dt) {
+        const target = actorPos();
+        const yaw = cameraYaw + (inCar ? car.rotation.y : 0);
+        const distance = inCar ? 10 : 8;
+        const desired = new THREE.Vector3(target.x + Math.sin(yaw) * distance, target.y + 4 + cameraPitch * 8, target.z + Math.cos(yaw) * distance);
+        camera.position.lerp(desired, 1 - Math.exp(-dt * 5));
+        camera.lookAt(target.x, target.y + 1.2, target.z);
+      }
+      function drawMap() {
+        const size = map.width, scale = size / world;
+        const pos = actorPos();
+        mapCtx.fillStyle = "#090c14"; mapCtx.fillRect(0, 0, size, size);
+        mapCtx.fillStyle = "#34363c";
+        for (const road of streets) {
+          const p = (road + world / 2) * scale;
+          mapCtx.fillRect(p - 4.5 * scale, 0, 9 * scale, size);
+          mapCtx.fillRect(0, p - 4.5 * scale, size, 9 * scale);
+        }
+        mapCtx.fillStyle = "#77716a";
+        for (const o of obstacles) mapCtx.fillRect((o.x-world/2)*scale, (o.z-world/2)*scale, o.hx*2*scale, o.hz*2*scale);
+        mapCtx.fillStyle = "#ffdf6b";
+        for (const item of cash) if (item.visible) { mapCtx.fillRect((item.position.x-world/2)*scale-2, (item.position.z-world/2)*scale-2, 4, 4); }
+        const boss = bosses[bossIndex];
+        if (boss && boss.alive) { mapCtx.fillStyle = "#d26bff"; mapCtx.fillRect((boss.x-world/2)*scale-3, (boss.z-world/2)*scale-3, 6, 6); }
+        mapCtx.fillStyle = inCar ? "#ff8563" : "#fff";
+        mapCtx.beginPath(); mapCtx.arc((pos.x+world/2)*scale, (pos.z+world/2)*scale, 4, 0, Math.PI*2); mapCtx.fill();
+      }
+      function frame() {
+        requestAnimationFrame(frame);
+        const dt = Math.min(clock.getDelta(), .04), time = clock.elapsedTime;
+        if (started) {
+          if (attackTimer > 0) attackTimer -= dt;
+          if (invulnerable > 0) invulnerable -= dt;
+          if (dodgeTimer > 0) dodgeTimer -= dt;
+          if (keys.has("KeyJ")) attack("punch");
+          if (keys.has("KeyK")) attack("kick");
+          if (inCar) moveCar(dt); else movePlayer(dt);
+          updatePeople(dt);
+          for (const item of cash) {
+            item.rotation.y += dt * 1.6; item.position.y = 1.2 + Math.sin(time * 2 + item.position.x) * .18;
+            if (item.visible && actorPos().distanceTo(item.position) < (inCar ? 3 : 1.8)) { item.visible = false; money += 25; toast("Dinheiro encontrado · +$25"); }
+          }
+          if (wanted > 0) {
+            if (Math.random() < dt * .12 && cops.length < wanted * 2) {
+              const angle = Math.random() * Math.PI * 2;
+              const cop = makePedestrian(actorPos().x + Math.cos(angle) * 20, actorPos().z + Math.sin(angle) * 20, "#27395c", "police");
+              cops.push(cop);
+            }
+            if (Math.random() < dt * .018) wanted = Math.max(0, wanted - 1);
+          } else if (cops.length) {
+            for (const cop of cops) scene.remove(cop.sprite);
+            cops = [];
+          }
+          if (keys.has("KeyL") && !inCar && dodgeTimer <= 0) {
+            dodgeTimer = 1;
+            player.position.x += Math.sin(playerYaw) * 3;
+            player.position.z -= Math.cos(playerYaw) * 3;
+            if (blocked(player.position.x, player.position.z)) { player.position.x -= Math.sin(playerYaw) * 3; player.position.z += Math.cos(playerYaw) * 3; }
+          }
+          updateCamera(dt); updateHud(); drawMap();
+        }
+        renderer.render(scene, camera);
+      }
+      frame();
+
+      document.querySelector("#go").addEventListener("click", () => { started = true; ui.msg.classList.add("hidden"); });
+      addEventListener("keydown", e => {
+        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+        keys.add(e.code);
+        if (e.code === "KeyF" && !e.repeat) tryAction();
+        if (e.code === "KeyQ") cameraYaw -= .12;
+        if (e.code === "KeyE") cameraYaw += .12;
+        if (e.code === "KeyJ" && !e.repeat) attack("punch");
+        if (e.code === "KeyK" && !e.repeat) attack("kick");
+      });
+      addEventListener("keyup", e => keys.delete(e.code));
+      addEventListener("blur", () => keys.clear());
+      const stickEl = document.querySelector("#stick"), knob = document.querySelector("#knob");
+      let stickPointer = null;
+      stickEl.addEventListener("pointerdown", e => { stickPointer = e.pointerId; stickEl.setPointerCapture(e.pointerId); updateStick(e); });
+      stickEl.addEventListener("pointermove", e => { if (e.pointerId === stickPointer) updateStick(e); });
+      function updateStick(e) {
+        const rect = stickEl.getBoundingClientRect(), dx = e.clientX - (rect.left + rect.width/2), dy = e.clientY - (rect.top + rect.height/2);
+        const length = Math.min(40, Math.hypot(dx, dy)), angle = Math.atan2(dy, dx);
+        stick.x = Math.cos(angle) * length / 40; stick.y = Math.sin(angle) * length / 40;
+        knob.style.transform = `translate(${stick.x*40}px,${stick.y*40}px)`;
+      }
+      stickEl.addEventListener("pointerup", () => { stickPointer = null; stick.x = 0; stick.y = 0; knob.style.transform = ""; });
+      for (const button of document.querySelectorAll(".btn")) {
+        button.addEventListener("pointerdown", e => {
+          e.preventDefault(); button.setPointerCapture(e.pointerId);
+          const key = button.dataset.key;
+          if (key === "f") tryAction();
+          else if (key === "j") attack("punch");
+          else if (key === "k") attack("kick");
+          else if (key === "l") {
+            if (inCar) carSpeed *= .7;
+            else if (dodgeTimer <= 0) { dodgeTimer = 1; player.position.x += Math.sin(playerYaw)*3; player.position.z -= Math.cos(playerYaw)*3; }
+          }
+        });
+      }
+      let dragId = null, lastX = 0, lastY = 0;
+      renderer.domElement.addEventListener("pointerdown", e => { dragId=e.pointerId; lastX=e.clientX; lastY=e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
+      renderer.domElement.addEventListener("pointermove", e => {
+        if (dragId !== e.pointerId || !started) return;
+        cameraYaw -= (e.clientX-lastX)*.004;
+        cameraPitch = THREE.MathUtils.clamp(cameraPitch+(e.clientY-lastY)*.002, -.12, .75);
+        lastX=e.clientX; lastY=e.clientY;
+      });
+      renderer.domElement.addEventListener("pointerup", () => { dragId=null; });
+      addEventListener("resize", () => { camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+      updateHud();
+    })();
+  </script>
+</body>
+</html>
